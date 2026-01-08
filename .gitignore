@@ -1,7 +1,7 @@
 # Secret API Keys
 .env
 
-# Python junk (temporary files you don't need on GitHub)
+# Python junk 
 __pycache__/
 *.py[cod]
 *$py.class
