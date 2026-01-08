@@ -1,0 +1,10 @@
+# Secret API Keys
+.env
+
+# Python junk (temporary files you don't need on GitHub)
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Streamlit local settings
+.streamlit/
