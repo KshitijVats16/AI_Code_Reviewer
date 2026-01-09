@@ -5,7 +5,6 @@ from openai import OpenAI
 from dotenv import load_dotenv
 
 # 1. Setup & API Integration
-# load_dotenv() reads the .env file locally so your key stays off GitHub
 load_dotenv()
 api_key = os.getenv("OPENAI_API_KEY")
 
@@ -16,19 +15,38 @@ if not api_key:
 client = OpenAI(api_key=api_key)
 
 # 2. Page Configuration & UI Styling
-st.set_page_config(page_title="AI Code Reviewer", layout="wide")
+# Note: layout="centered" is used here for the native Streamlit centering effect
+st.set_page_config(page_title="AI Code Reviewer", layout="centered")
 
-# Custom CSS for the "Attractive" Dark Theme
+# Custom CSS for Center Alignment, Bolder Text, and Lighter Background
 st.markdown("""
     <style>
-    .stApp {
-        background-color: #0d1117;
-        color: #c9d1d9;
-    }
+    /* 1. Hide the sidebar completely */
     [data-testid="stSidebar"] {
-        background-color: #161b22;
-        border-right: 1px solid #30363d;
+        display: none;
     }
+
+    /* 2. Center and constrain the main content width for a cleaner look */
+    .block-container {
+        max-width: 900px;
+        padding-top: 2rem;
+        padding-bottom: 5rem;
+    }
+
+    /* 3. Lighter Background & Global Bolder Text */
+    .stApp {
+        background-color: #1c2128; 
+        color: #c9d1d9;
+        font-weight: 700; 
+    }
+    
+    /* 4. Remove Blue Highlighting from Tabs */
+    .stTabs [aria-selected="true"] {
+        background-color: #30363d !important;
+        color: #ffffff !important;
+        border-bottom: 2px solid #f0f6fc !important;
+    }
+    
     .stButton>button {
         width: 100%;
         border-radius: 8px;
@@ -36,14 +54,16 @@ st.markdown("""
         color: white;
         border: none;
         padding: 0.6rem;
-        font-weight: bold;
+        font-weight: 800;
     }
+    
     .stButton>button:hover {
         background-color: #2ea043;
     }
-    .stTabs [aria-selected="true"] {
-        background-color: #1f6feb !important;
-        color: white !important;
+
+    /* Force boldness on all text elements */
+    p, span, label, h1, h2, h3 {
+        font-weight: 700 !important;
     }
     </style>
     """, unsafe_allow_html=True)
@@ -51,11 +71,7 @@ st.markdown("""
 st.title("🛡️ AI Code Review & Documentation Assistant")
 st.markdown("---")
 
-# 3. Sidebar (Fully Cleaned as requested)
-with st.sidebar:
-    st.empty() 
-
-# 4. Input Selection
+# 3. Input Selection
 tab1, tab2 = st.tabs(["📁 Upload Source File", "📝 Paste Source Code"])
 
 code_content = ""
@@ -76,75 +92,46 @@ with tab2:
 
 language_choice = st.selectbox("Confirm Language:", ["Python", "Java"], index=0 if language_choice == "Python" else 1)
 
-# 5. Analysis Logic with Prompt Chaining
+# 4. Analysis Logic with Prompt Chaining
 if code_content:
     if st.button("🚀 Run Chained Analysis"):
         with st.spinner(f"Reviewing your {language_choice.lower()} code and generating report..."):
             try:
-                # --- CHAIN 1: THE AUDITOR (Logic & Security) ---
-                step1_prompt = f"""
-                Analyze this {language_choice} code for logic errors, smells, and security risks. 
-                Return exactly these two sections:
-                1. **Code Smells & Risks**
-                2. **How to Fix**: Explain step-by-step how to fix it without giving full code.
-                
-                Code:
-                {code_content}
-                """
+                # --- CHAIN 1: THE AUDITOR ---
+                step1_prompt = f"Analyze this {language_choice} code for logic errors and security risks. Return: 1. Code Smells 2. How to Fix. Code: {code_content}"
                 res1 = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": step1_prompt}], temperature=0.2)
                 auditor_report = res1.choices[0].message.content
 
-                # --- CHAIN 2: THE ARCHITECT (Refactoring & Efficiency) ---
-                step2_prompt = f"""
-                Using the analysis below:
-                {auditor_report}
-                
-                Refactor the original code. Provide:
-                3. **Refactored Code**
-                4. **Complexity Analysis**: Big O notation for original vs refactored.
-                
-                Original Code:
-                {code_content}
-                """
+                # --- CHAIN 2: THE ARCHITECT ---
+                step2_prompt = f"Using this audit: {auditor_report}, refactor the code: {code_content}. Return: 3. Refactored Code 4. Complexity Analysis."
                 res2 = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": step2_prompt}], temperature=0.1)
                 architect_report = res2.choices[0].message.content
 
-                # --- CHAIN 3: THE DOCUMENTER (Visualization & README) ---
-                step3_prompt = f"""
-                Based on this refactored code:
-                {architect_report}
-                
-                Generate:
-                5. **README**: Professional documentation.
-                6. **Visual Call Graph**: Provide the DOT code for Graphviz (wrapped in ```dot blocks).
-                7. **Limitations**: AI disclaimer.
-                """
+                # --- CHAIN 3: THE DOCUMENTER ---
+                step3_prompt = f"Based on: {architect_report}, generate: 5. README 6. Visual Call Graph (DOT code) 7. Limitations."
                 res3 = client.chat.completions.create(model="gpt-4o-mini", messages=[{"role": "user", "content": step3_prompt}], temperature=0.1)
                 documenter_report = res3.choices[0].message.content
 
-                # Combine for the UI
                 full_report = f"{auditor_report}\n\n{architect_report}\n\n{documenter_report}"
 
-                # 6. UI Layout for Results
-                col1, col2 = st.columns([1, 1.2])
+                # 5. UI Layout for Results (Stacked vertically for centered layout)
+                st.markdown("---")
+                st.subheader("📝 Original Code")
+                st.code(code_content, language=language_choice.lower())
                 
-                with col1:
-                    st.subheader("📝 Original Code")
-                    st.code(code_content, language=language_choice.lower())
+                st.markdown("---")
+                st.subheader("✨ AI Chained Audit Report")
                 
-                with col2:
-                    st.subheader("✨ AI Chained Audit Report")
-                    
-                    dot_match = re.search(r"```dot\n(.*?)\n```", full_report, re.DOTALL)
-                    clean_report = re.sub(r"```dot\n(.*?)\n```", "", full_report, flags=re.DOTALL)
-                    
-                    st.markdown(clean_report)
-                    
-                    if dot_match:
-                        st.markdown("### 📊 Call Graph Visualization")
-                        st.graphviz_chart(dot_match.group(1))
-                    
-                    st.download_button("📥 Download Full Report", full_report, "chained_report.txt")
+                dot_match = re.search(r"```dot\n(.*?)\n```", full_report, re.DOTALL)
+                clean_report = re.sub(r"```dot\n(.*?)\n```", "", full_report, flags=re.DOTALL)
+                
+                st.markdown(clean_report)
+                
+                if dot_match:
+                    st.markdown("### 📊 Call Graph Visualization")
+                    st.graphviz_chart(dot_match.group(1))
+                
+                st.download_button("📥 Download Full Report", full_report, "chained_report.txt")
 
             except Exception as e:
                 st.error(f"Error during chained analysis: {e}")
